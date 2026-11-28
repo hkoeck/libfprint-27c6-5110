@@ -1,6 +1,6 @@
 Name:           libfprint-goodixtls
 Version:        1.94.9
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        libfprint with the Goodix 5110 TLS driver (SIGFM matcher + external PSK)
 
 License:        LGPL-2.1-or-later
@@ -59,6 +59,10 @@ default driver set, so other supported readers keep working too.
 /usr/lib/udev/rules.d/*libfprint*.rules
 
 %changelog
+* Sat Nov 28 2026 hkoeck - 1.94.9-8
+- goodix5xx: template study no longer stops at the first enrolled sample that
+  passes; a later sample reaching the learning score now counts.
+
 * Tue Nov 10 2026 hkoeck - 1.94.9-7
 - Track iHat3Microsoft/libfprint (goodixtls-upstream-mr) instead of
   buxel/libfprint: the PSK-from-file, report-on-touch and both cancellation

@@ -35,6 +35,11 @@ most 16 samples are kept, oldest out, with the file tied to the enrolment by
 a sha256 digest so that re-enrolling discards everything learned about the
 old template. The file is 0600 root and written atomically.
 
+The scan over the enrolled samples does not stop at the first one that passes:
+it goes on until one clears the learning score or none are left. Otherwise an
+early sample that barely passes hides a later one that would have qualified,
+and the press is not learned.
+
 Measured in real use after five learned samples: an unlock where every
 enrolled sample failed (best 4 of 7 inliers) was carried by a learned sample
 at 21 - a finger position the enrolment never covered. A later press at 9
@@ -48,7 +53,7 @@ orientation is too noisy on low-contrast ridge patches, costing more in
 descriptor repeatability than rotation invariance gains).
 
 diff --git a/libfprint/drivers/goodixtls/goodix5xx.c b/libfprint/drivers/goodixtls/goodix5xx.c
-index 7b04d05..198e874 100644
+index 5d7cee2..5805b70 100644
 --- a/libfprint/drivers/goodixtls/goodix5xx.c
 +++ b/libfprint/drivers/goodixtls/goodix5xx.c
 @@ -25,8 +25,10 @@
@@ -391,15 +396,23 @@ index 7b04d05..198e874 100644
  
    g_object_get (enrolled, "fpi-data", &enrolled_data, NULL);
    g_object_get (probe, "fpi-data", &probe_data, NULL);
-@@ -971,6 +1274,7 @@ goodix_sigfm_compare (FpDevice   *dev,
+@@ -969,15 +1272,57 @@ goodix_sigfm_compare (FpDevice   *dev,
+ 
+         fp_dbg ("sigfm score %d/%d", score, GOODIX_SIGFM_THRESHOLD);
          if (score >= GOODIX_SIGFM_THRESHOLD)
-           {
-             result = FPI_MATCH_SUCCESS;
-+            enrolled_score = score;
-             g_variant_unref (entry);
-             break;
-           }
-@@ -978,6 +1282,46 @@ goodix_sigfm_compare (FpDevice   *dev,
+-          {
+-            result = FPI_MATCH_SUCCESS;
+-            g_variant_unref (entry);
+-            break;
+-          }
++          result = FPI_MATCH_SUCCESS;
++        enrolled_score = MAX (enrolled_score, score);
+         g_variant_unref (entry);
++
++        /* A pass decides the match, but not whether the probe is worth
++         * learning: a later sample may still clear that higher bar. */
++        if (enrolled_score >= GOODIX_LEARN_MIN_SCORE)
++          break;
        }
    }
  
