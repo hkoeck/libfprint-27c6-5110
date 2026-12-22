@@ -1,0 +1,165 @@
+goodixtls: retry a failed probe turned by -15 and +15 degrees
+
+--- a/libfprint/drivers/goodixtls/goodix5xx.c
++++ b/libfprint/drivers/goodixtls/goodix5xx.c
+@@ -1192,6 +1192,8 @@
+ goodix_sigfm_compare (FpDevice   *dev,
+                       FpPrint    *enrolled,
+                       FpPrint    *probe,
++                      gint        threshold,
++                      gboolean    study,
+                       GError    **error)
+ {
+   g_autoptr(GVariant) enrolled_data = NULL;
+@@ -1270,8 +1272,8 @@
+             return FPI_MATCH_ERROR;
+           }
+ 
+-        fp_dbg ("sigfm score %d/%d", score, GOODIX_SIGFM_THRESHOLD);
+-        if (score >= GOODIX_SIGFM_THRESHOLD)
++        fp_dbg ("sigfm score %d/%d", score, threshold);
++        if (score >= threshold)
+           result = FPI_MATCH_SUCCESS;
+         enrolled_score = MAX (enrolled_score, score);
+         g_variant_unref (entry);
+@@ -1303,9 +1305,9 @@
+ 
+           score = sigfm_match_score (linfo, probe_info);
+           sigfm_free_info (linfo);
+-          fp_dbg ("sigfm score %d/%d (learned %u)", score, GOODIX_SIGFM_THRESHOLD, i);
++          fp_dbg ("sigfm score %d/%d (learned %u)", score, threshold, i);
+ 
+-          if (score >= GOODIX_SIGFM_THRESHOLD)
++          if (score >= threshold)
+             {
+               result = FPI_MATCH_SUCCESS;
+               break;
+@@ -1315,7 +1317,7 @@
+ 
+   /* Study: only a probe confirmed by the enrolment itself, and only with a
+    * clear margin, is folded in. */
+-  if (result == FPI_MATCH_SUCCESS && enrolled_score >= GOODIX_LEARN_MIN_SCORE &&
++  if (study && result == FPI_MATCH_SUCCESS && enrolled_score >= GOODIX_LEARN_MIN_SCORE &&
+       fpi_device_get_current_action (dev) == FPI_DEVICE_ACTION_VERIFY && learn_path)
+     goodix_learn_append (learn_path, learn_tag, learned, probe_blob, probe_len);
+ 
+@@ -1327,6 +1329,91 @@
+   return result;
+ }
+ 
++/* BRIEF-256 is not rotation invariant: on 27c6:5110 frames the match rate
++ * falls from 100 % upright to about 80 % at 10 degrees and to nothing at 20.
++ * When the upright probe fails, retry it turned by these angles, which covers
++ * roughly +-25 degrees. */
++static const gint goodix_probe_angles[] = { -15, 15 };
++
++/* Two more tries give a foreign finger more chances: presses of other fingers
++ * reached 6 when turned, against 4 upright. Ask for a wider margin. */
++#ifndef GOODIX_SIGFM_TURNED_THRESHOLD
++#define GOODIX_SIGFM_TURNED_THRESHOLD 9
++#endif
++
++/* Rotate an 8-bit image about its centre, bilinear, edges replicated. */
++static void
++goodix_rotate_image (const guint8 *src, guint8 *dst, gint w, gint h, gint degrees)
++{
++  const double rad = degrees * G_PI / 180.0;
++  const double c = cos (rad), s = sin (rad);
++  const double cx = (w - 1) / 2.0, cy = (h - 1) / 2.0;
++
++  for (gint y = 0; y < h; y++)
++    for (gint x = 0; x < w; x++)
++      {
++        const double u = CLAMP (c * (x - cx) - s * (y - cy) + cx, 0, w - 1);
++        const double v = CLAMP (s * (x - cx) + c * (y - cy) + cy, 0, h - 1);
++        const gint x0 = MIN ((gint) u, w - 2), y0 = MIN ((gint) v, h - 2);
++        const double fx = u - x0, fy = v - y0;
++        const guint8 *p = src + y0 * w + x0;
++
++        dst[y * w + x] = (guint8) ((p[0] * (1 - fx) + p[1] * fx) * (1 - fy) +
++                                   (p[w] * (1 - fx) + p[w + 1] * fx) * fy + 0.5);
++      }
++}
++
++/* Compare the probe as captured, then turned. Only the untouched probe may be
++ * learned by the template study. */
++static FpiMatchResult
++goodix_sigfm_compare_turned (FpDevice *dev,
++                             FpPrint  *enrolled,
++                             FpPrint  *probe,
++                             FpImage  *image,
++                             GError  **error)
++{
++  FpiMatchResult result = goodix_sigfm_compare (dev, enrolled, probe,
++                                                GOODIX_SIGFM_THRESHOLD, TRUE, error);
++  g_autofree guint8 *turned = NULL;
++
++  if (result != FPI_MATCH_FAIL || !image)
++    return result;
++
++  turned = g_malloc (image->width * image->height);
++
++  for (guint i = 0; i < G_N_ELEMENTS (goodix_probe_angles) && result == FPI_MATCH_FAIL; i++)
++    {
++      g_autoptr(FpPrint) print = NULL;
++      g_autoptr(GPtrArray) descriptors =
++        g_ptr_array_new_with_free_func ((GDestroyNotify) g_bytes_unref);
++      SigfmImgInfo *info;
++      guchar *blob;
++      gint len;
++
++      goodix_rotate_image (image->data, turned, image->width, image->height,
++                           goodix_probe_angles[i]);
++      info = sigfm_extract (turned, image->width, image->height);
++      if (!info)
++        continue;
++
++      blob = sigfm_serialize_binary (info, &len);
++      sigfm_free_info (info);
++      if (!blob)
++        continue;
++
++      g_ptr_array_add (descriptors, g_bytes_new_take (blob, len));
++      print = g_object_ref_sink (fp_print_new (dev));
++      if (!goodix_sigfm_build_print (dev, print, descriptors, error))
++        return FPI_MATCH_ERROR;
++
++      fp_dbg ("sigfm: comparing the probe turned by %d degrees", goodix_probe_angles[i]);
++      result = goodix_sigfm_compare (dev, enrolled, print,
++                                     GOODIX_SIGFM_TURNED_THRESHOLD, FALSE, error);
++    }
++
++  return result;
++}
++
+ /* ---- Enroll state machine ---- */
+ 
+ enum enroll_states
+@@ -1591,9 +1678,10 @@
+             FpPrint *enrolled = NULL;
+             fpi_device_get_verify_data (dev, &enrolled);
+ 
+-            FpiMatchResult match = goodix_sigfm_compare (dev, enrolled,
+-                                                         probe_print,
+-                                                         &cmp_err);
++            FpiMatchResult match = goodix_sigfm_compare_turned (dev, enrolled,
++                                                                probe_print,
++                                                                priv->last_image,
++                                                                &cmp_err);
+             fpi_device_verify_report (dev, match,
+                                      g_steal_pointer (&probe_print), cmp_err);
+           }
+@@ -1607,9 +1695,10 @@
+             for (guint i = 0; i < gallery->len; i++)
+               {
+                 FpPrint *enrolled = g_ptr_array_index (gallery, i);
+-                FpiMatchResult match = goodix_sigfm_compare (dev, enrolled,
+-                                                             probe_print,
+-                                                             &cmp_err);
++                FpiMatchResult match = goodix_sigfm_compare_turned (dev, enrolled,
++                                                                    probe_print,
++                                                                    priv->last_image,
++                                                                    &cmp_err);
+                 if (cmp_err)
+                   break;
+                 if (match == FPI_MATCH_SUCCESS)

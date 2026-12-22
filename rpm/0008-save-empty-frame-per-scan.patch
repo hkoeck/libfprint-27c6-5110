@@ -1,0 +1,21 @@
+goodixtls: with FP_SAVE_RAW, keep the empty frame that belongs to each raw frame
+
+--- a/libfprint/drivers/goodixtls/goodix5xx.c
++++ b/libfprint/drivers/goodixtls/goodix5xx.c
+@@ -649,6 +649,16 @@
+                 fwrite (raw_frame, sizeof (GoodixTls5xxPix), npix, rf);
+                 fclose (rf);
+                 fp_dbg ("saved raw frame to %s (%d pixels)", path, npix);
++
++                /* The empty frame is new for every scan: keep the one that
++                 * belongs to this frame. */
++                g_snprintf (path, sizeof (path), "%s/cal_%04d.bin", save_dir, seq);
++                rf = fopen (path, "wb");
++                if (rf)
++                  {
++                    fwrite (priv->calibration_img, sizeof (GoodixTls5xxPix), npix, rf);
++                    fclose (rf);
++                  }
+               }
+           }
+         }

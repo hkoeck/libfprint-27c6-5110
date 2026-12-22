@@ -14,6 +14,8 @@ srpm:
 	test -f libfprint-fork/meson.build || git submodule update --init --recursive
 	patch -p1 -d libfprint-fork < rpm/0005-sigfm-strongest-keypoints.patch
 	patch -p1 -d libfprint-fork < rpm/0006-clahe-and-template-study.patch
+	patch -p1 -d libfprint-fork < rpm/0007-turned-probe.patch
+	patch -p1 -d libfprint-fork < rpm/0008-save-empty-frame-per-scan.patch
 	rm -rf /tmp/$(NAME)-$(VERSION)
 	mkdir -p /tmp/$(NAME)-$(VERSION)
 	tar --exclude=.git --exclude=./build -C libfprint-fork -cf - . \

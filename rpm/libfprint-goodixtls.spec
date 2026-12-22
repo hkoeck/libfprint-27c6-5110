@@ -1,6 +1,6 @@
 Name:           libfprint-goodixtls
 Version:        1.94.9
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        libfprint with the Goodix 5110 TLS driver (SIGFM matcher + external PSK)
 
 License:        LGPL-2.1-or-later
@@ -59,6 +59,11 @@ default driver set, so other supported readers keep working too.
 /usr/lib/udev/rules.d/*libfprint*.rules
 
 %changelog
+* Tue Dec 22 2026 hkoeck - 1.94.9-9
+- goodix5xx: a press that fails upright is compared again turned by -15 and +15
+  degrees, with a stricter score (9 instead of 7).
+- goodix5xx: FP_SAVE_RAW keeps the empty frame of every scan.
+
 * Sat Nov 28 2026 hkoeck - 1.94.9-8
 - goodix5xx: template study no longer stops at the first enrolled sample that
   passes; a later sample reaching the learning score now counts.
