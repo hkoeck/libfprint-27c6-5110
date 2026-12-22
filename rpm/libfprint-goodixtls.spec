@@ -1,6 +1,6 @@
 Name:           libfprint-goodixtls
 Version:        1.94.9
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        libfprint with the Goodix 5110 TLS driver (SIGFM matcher + external PSK)
 
 License:        LGPL-2.1-or-later
@@ -59,6 +59,10 @@ default driver set, so other supported readers keep working too.
 /usr/lib/udev/rules.d/*libfprint*.rules
 
 %changelog
+* Tue Dec 22 2026 hkoeck - 1.94.9-10
+- goodix5xx: turn a failed probe by 10 and 20 degrees either way instead of 15.
+- sigfm: count descriptor bits 64 at a time; same scores, about 15 times faster.
+
 * Tue Dec 22 2026 hkoeck - 1.94.9-9
 - goodix5xx: a press that fails upright is compared again turned by -15 and +15
   degrees, with a stricter score (9 instead of 7).

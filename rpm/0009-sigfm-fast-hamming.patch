@@ -1,0 +1,32 @@
+sigfm: count descriptor bits 64 at a time
+
+--- a/libfprint/drivers/goodixtls/sigfm.c
++++ b/libfprint/drivers/goodixtls/sigfm.c
+@@ -307,15 +307,19 @@
+ hamming_dist(const uint8_t *a, const uint8_t *b)
+ {
+   int dist = 0;
+-  for (int i = 0; i < DESC_BYTES; i++)
++  for (int i = 0; i < DESC_BYTES; i += 8)
+     {
+-      uint8_t x = a[i] ^ b[i];
+-      /* Brian Kernighan bit-count */
+-      while (x)
+-        {
+-          dist++;
+-          x &= (uint8_t)(x - 1u);
+-        }
++      uint64_t x, y;
++
++      memcpy(&x, a + i, 8);
++      memcpy(&y, b + i, 8);
++      x ^= y;
++
++      /* Population count of 64 bits at once */
++      x = x - ((x >> 1) & 0x5555555555555555u);
++      x = (x & 0x3333333333333333u) + ((x >> 2) & 0x3333333333333333u);
++      x = (x + (x >> 4)) & 0x0f0f0f0f0f0f0f0fu;
++      dist += (int)((x * 0x0101010101010101u) >> 56);
+     }
+   return dist;
+ }

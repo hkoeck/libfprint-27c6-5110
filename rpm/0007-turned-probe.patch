@@ -1,4 +1,4 @@
-goodixtls: retry a failed probe turned by -15 and +15 degrees
+goodixtls: retry a failed probe turned by 10 and 20 degrees either way
 
 --- a/libfprint/drivers/goodixtls/goodix5xx.c
 +++ b/libfprint/drivers/goodixtls/goodix5xx.c
@@ -49,11 +49,11 @@ goodixtls: retry a failed probe turned by -15 and +15 degrees
  
 +/* BRIEF-256 is not rotation invariant: on 27c6:5110 frames the match rate
 + * falls from 100 % upright to about 80 % at 10 degrees and to nothing at 20.
-+ * When the upright probe fails, retry it turned by these angles, which covers
-+ * roughly +-25 degrees. */
-+static const gint goodix_probe_angles[] = { -15, 15 };
++ * When the upright probe fails, retry it turned by these angles, smallest
++ * first, which covers roughly +-30 degrees. */
++static const gint goodix_probe_angles[] = { -10, 10, -20, 20 };
 +
-+/* Two more tries give a foreign finger more chances: presses of other fingers
++/* More tries give a foreign finger more chances: presses of other fingers
 + * reached 6 when turned, against 4 upright. Ask for a wider margin. */
 +#ifndef GOODIX_SIGFM_TURNED_THRESHOLD
 +#define GOODIX_SIGFM_TURNED_THRESHOLD 9
