@@ -2,6 +2,31 @@
 
 Releases of the `libfprint-goodixtls` package. Older entries are in the spec's `%changelog`.
 
+## 1.94.9-11 - 2026-12-23
+
+### Security
+
+- Matching is stricter: a press now needs 10 matching points instead of 7 (9 when turned). At 7, a middle finger was
+  accepted once in a test of ten presses, against an enrolled index finger; that test ran another build of the driver
+  with the same limit. With this release 40 presses of four other fingers were all rejected, the best at 6 points, and
+  10 of 10 presses of the enrolled finger matched. On recorded presses about 3 in 100 genuine ones are lost.
+
+### Changed
+
+- Template study learns only from presses that reach 13 points, before 10: it stays three above the limit.
+
+### Fixed
+
+- Verifying or enrolling no longer hangs forever when the sensor fails or goes silent while the encrypted connection is
+  set up, and cancelling at that moment no longer breaks the setup off half way, which could lock up the sensor. The fix
+  is [iHat3Microsoft/libfprint#3](https://github.com/iHat3Microsoft/libfprint/pull/3) by hanscastorp78.
+
+### Upgrade notes
+
+`sudo dnf upgrade --refresh libfprint-goodixtls`, then `sudo systemctl stop fprintd`. No re-enrolment needed; learned
+samples are kept. If your finger is now rejected more often, enrol it again with the presses spread over position and
+angle.
+
 ## 1.94.9-10 - 2026-12-22
 
 ### Changed

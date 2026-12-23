@@ -17,6 +17,8 @@ srpm:
 	patch -p1 -d libfprint-fork < rpm/0007-turned-probe.patch
 	patch -p1 -d libfprint-fork < rpm/0008-save-empty-frame-per-scan.patch
 	patch -p1 -d libfprint-fork < rpm/0009-sigfm-fast-hamming.patch
+	patch -p1 -d libfprint-fork < rpm/0010-tls-setup-hangs.patch
+	patch -p1 -d libfprint-fork < rpm/0011-stricter-threshold.patch
 	rm -rf /tmp/$(NAME)-$(VERSION)
 	mkdir -p /tmp/$(NAME)-$(VERSION)
 	tar --exclude=.git --exclude=./build -C libfprint-fork -cf - . \

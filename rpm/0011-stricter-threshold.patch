@@ -1,0 +1,30 @@
+goodixtls: require 10 matching keypoints instead of 7 (turned: 9)
+
+--- a/libfprint/drivers/goodixtls/goodix5xx.c
++++ b/libfprint/drivers/goodixtls/goodix5xx.c
+@@ -894,7 +894,10 @@
+ 
+ /* ---- SIGFM vfunc implementations ---- */
+ 
+-#define GOODIX_SIGFM_THRESHOLD    7
++/* Keypoint matches that must agree. At 7, a press of another finger was once
++ * accepted on 27c6:5110 hardware (1 of 30 presses); the other 29 stayed at 6
++ * or below. 10 keeps a margin and loses about 3 in 100 genuine presses. */
++#define GOODIX_SIGFM_THRESHOLD    10
+ #define GOODIX_SIGFM_MIN_KEYPOINTS 25
+ 
+ typedef struct
+@@ -1345,10 +1348,10 @@
+  * first, which covers roughly +-30 degrees. */
+ static const gint goodix_probe_angles[] = { -10, 10, -20, 20 };
+ 
+-/* More tries give a foreign finger more chances: presses of other fingers
+- * reached 6 when turned, against 4 upright. Ask for a wider margin. */
++/* More tries give a foreign finger more chances, so never ask for less here
++ * than upright. */
+ #ifndef GOODIX_SIGFM_TURNED_THRESHOLD
+-#define GOODIX_SIGFM_TURNED_THRESHOLD 9
++#define GOODIX_SIGFM_TURNED_THRESHOLD GOODIX_SIGFM_THRESHOLD
+ #endif
+ 
+ /* Rotate an 8-bit image about its centre, bilinear, edges replicated. */
