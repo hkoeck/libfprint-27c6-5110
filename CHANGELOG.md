@@ -2,6 +2,19 @@
 
 Releases of the `libfprint-goodixtls` package. Older entries are in the spec's `%changelog`.
 
+## 1.94.9-12 - 2026-12-23
+
+### Fixed
+
+- When the sensor cannot read a press and asks for another one, the next press now counts. Before, its result was thrown
+  away even if the finger matched, and a third press was needed. The journal showed
+  `fpi_device_verify_report: assertion 'data->result_reported == FALSE' failed` each time.
+
+### Upgrade notes
+
+`sudo dnf upgrade --refresh libfprint-goodixtls`, then `sudo systemctl stop fprintd`. No re-enrolment needed; learned
+samples are kept.
+
 ## 1.94.9-11 - 2026-12-23
 
 ### Security

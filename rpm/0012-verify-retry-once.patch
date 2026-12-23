@@ -1,0 +1,47 @@
+goodixtls: end a verify after asking for another press
+
+A verify or identify may report one result. After a retry the driver scanned
+again in the same action, so the result of the second press was dropped with
+"assertion 'data->result_reported == FALSE' failed", even if it matched. End
+the action with the retry instead; fprintd starts it again by itself.
+libfprint !720 does the same.
+
+--- a/libfprint/drivers/goodixtls/goodix5xx.c
++++ b/libfprint/drivers/goodixtls/goodix5xx.c
+@@ -1636,14 +1636,10 @@
+     case VERIFY_EXTRACT:
+       if (!priv->last_image)
+         {
+-          /* Low quality scan — retry */
+-          if (fpi_device_get_current_action (dev) == FPI_DEVICE_ACTION_VERIFY)
+-            fpi_device_verify_report (dev, FPI_MATCH_ERROR, NULL,
+-              fpi_device_retry_new (FP_DEVICE_RETRY_CENTER_FINGER));
+-          else
+-            fpi_device_identify_report (dev, NULL, NULL,
+-              fpi_device_retry_new (FP_DEVICE_RETRY_CENTER_FINGER));
+-          fpi_ssm_jump_to_state (ssm, VERIFY_SCAN);
++          /* Low quality scan. An action may report only one result, so end it
++           * here: verify_ssm_done reports the retry, the caller starts again. */
++          fpi_ssm_mark_failed (ssm,
++            fpi_device_retry_new (FP_DEVICE_RETRY_CENTER_FINGER));
+           break;
+         }
+       goodix_sigfm_extract (dev, priv->last_image, ssm);
+@@ -1653,14 +1649,9 @@
+       {
+         if (!priv->last_sigfm_info)
+           {
+-            /* SIGFM extraction failed — retry */
+-            if (fpi_device_get_current_action (dev) == FPI_DEVICE_ACTION_VERIFY)
+-              fpi_device_verify_report (dev, FPI_MATCH_ERROR, NULL,
+-                fpi_device_retry_new (FP_DEVICE_RETRY_GENERAL));
+-            else
+-              fpi_device_identify_report (dev, NULL, NULL,
+-                fpi_device_retry_new (FP_DEVICE_RETRY_GENERAL));
+-            fpi_ssm_jump_to_state (ssm, VERIFY_SCAN);
++            /* SIGFM extraction failed: retry, as above */
++            fpi_ssm_mark_failed (ssm,
++              fpi_device_retry_new (FP_DEVICE_RETRY_GENERAL));
+             break;
+           }
+ 

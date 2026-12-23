@@ -1,6 +1,6 @@
 Name:           libfprint-goodixtls
 Version:        1.94.9
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        libfprint with the Goodix 5110 TLS driver (SIGFM matcher + external PSK)
 
 License:        LGPL-2.1-or-later
@@ -59,6 +59,10 @@ default driver set, so other supported readers keep working too.
 /usr/lib/udev/rules.d/*libfprint*.rules
 
 %changelog
+* Wed Dec 23 2026 hkoeck - 1.94.9-12
+- goodix5xx: end a verify after asking for another press, so the result of the
+  next press is no longer dropped.
+
 * Wed Dec 23 2026 hkoeck - 1.94.9-11
 - goodix5xx: require 10 matching keypoints instead of 7 (turned: 9). At 7, one
   press of another finger was accepted.
